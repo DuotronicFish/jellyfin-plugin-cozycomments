@@ -198,6 +198,9 @@ on the server right now.
 | Replies | `[features] replies` | yes | Let users reply to comments |
 | Editing | `[features] editing` | yes | Let users edit their own comments |
 | Deleting | `[features] deleting` | yes | Let users delete their own comments (admins always can) |
+| Keep comments after deletion | `[features] keep_comments_after_deletion` | no | Keep comments on the comments page, with name, year and poster, after their movie or show is removed from the library |
+| Show deleted status | `[features] show_removed_text` | yes | Show a text after the name of titles that are no longer on the server |
+| Deleted status text | `[features] removed_text` | `- no longer on server` | That text |
 | Max length | `[features] max_comment_length` | 2000 | Max characters per comment (1–10000) |
 | Preview length | `[features] preview_word_limit` | 30 | Words shown before "show more". 0 = never cut |
 | "Show more" text | `[features] show_more_text` | `show more` | Text of the expand button |

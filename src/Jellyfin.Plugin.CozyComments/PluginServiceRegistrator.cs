@@ -15,6 +15,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<CommentStore>();
         serviceCollection.AddSingleton<CoverStore>();
         serviceCollection.AddSingleton<WriteRateLimiter>();
+        serviceCollection.AddSingleton<KeptItemService>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<KeptItemService>());
         serviceCollection.AddHostedService<TransformationRegistrar>();
     }
 }

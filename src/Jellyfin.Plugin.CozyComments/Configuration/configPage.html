@@ -116,6 +116,19 @@
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="RepliesEnabled"><span>Replies</span></label></div>
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="EditingEnabled"><span>Users can edit their own comments</span></label></div>
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="DeletingEnabled"><span>Users can delete their own comments (admins always can)</span></label></div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="KeepCommentsAfterDeletion"><span>Keep comments after deletion</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">When a movie or show is removed from the library, its comments stay on the comments page with the same name, year and poster. Saves a small copy of those details for everything that has comments. Only works for titles that are still in the library when you turn this on, or are added later.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowRemovedText"><span>Show when a title is no longer on the server</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Adds the text below after the name of deleted titles on the comments page. Turn off to show them like any other title.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="RemovedText">Text after the name of a deleted title</label>
+                        <input is="emby-input" type="text" id="RemovedText" maxlength="80">
+                        <div class="fieldDescription">Leave empty for the default: "- no longer on server".</div>
+                    </div>
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="CollapseDetailSections"><span>Make Cast &amp; Crew, Special Features etc. collapsible (start collapsed)</span></label></div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="MaxCommentLength">Maximum characters per comment</label>
@@ -191,10 +204,10 @@
             var pluginId = 'dc9c7d6f-2de4-4ee4-9187-6a87ca998510';
             var page = document.querySelector('#JfcConfigPage');
             var TEXT = ['PageName', 'PageBackgroundColor', 'HomeCardLabel', 'HomeCardAfterLibrary', 'RenameMyMediaTo', 'AccentColor', 'StarColor',
-                'ShowMoreText', 'SectionTitle', 'InputPlaceholder', 'EmptyText', 'SpoilerText'];
+                'ShowMoreText', 'SectionTitle', 'InputPlaceholder', 'EmptyText', 'SpoilerText', 'RemovedText'];
             var NUM = ['PageSize', 'MaxCommentLength', 'PreviewWordLimit', 'RateLimitPerMinute', 'RateLimitPerHour', 'BackupsToKeep'];
             var BOOL = ['ShowPostersOnPage', 'ShowSpoilersOnPage', 'ShowRepliesOnPage', 'CommentsPageEnabled', 'StarRatingsEnabled', 'SpoilersEnabled',
-                'RepliesEnabled', 'EditingEnabled', 'DeletingEnabled', 'CollapseDetailSections', 'AllowOnMovies', 'AllowOnSeries', 'AllowOnEpisodes', 'AllowOnVideos'];
+                'RepliesEnabled', 'EditingEnabled', 'DeletingEnabled', 'KeepCommentsAfterDeletion', 'ShowRemovedText', 'CollapseDetailSections', 'AllowOnMovies', 'AllowOnSeries', 'AllowOnEpisodes', 'AllowOnVideos'];
 
             function $(id) { return page.querySelector('#' + id); }
             function toHex(v) { return /^#[0-9a-f]{6}$/i.test(v) ? v : (/^#[0-9a-f]{3}$/i.test(v) ? '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3] : '#000000'); }

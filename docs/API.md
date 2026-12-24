@@ -70,6 +70,14 @@ replies and spoilers are included depends on the settings. Each entry also has `
 { "startIndex": 0, "totalRecordCount": 57, "items": [ { "id": 12, "itemName": "Some Film (2024)", "…": "…" } ] }
 ```
 
+With *Keep comments after deletion* on, comments on items that were removed from the library are included for users who
+could see the item. These entries have `"itemRemoved": true` and no `posterId`; their poster is at the address below.
+
+### `GET /CozyComments/Items/{itemId}/Poster?tag={posterTag}`
+
+The saved poster of a commented item. Like Jellyfin's own item images it needs no sign-in, but the `tag` must match.
+Returns `404` otherwise, or when *Keep comments after deletion* is off.
+
 ## Settings and the card image
 
 ### `GET /CozyComments/Settings`

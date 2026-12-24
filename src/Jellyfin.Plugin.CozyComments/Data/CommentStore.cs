@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MediaBrowser.Common.Configuration;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -122,6 +123,21 @@ public sealed class CommentStore
                 CREATE INDEX IF NOT EXISTS ix_comments_item ON comments(item_id, created_ms DESC);
                 CREATE INDEX IF NOT EXISTS ix_comments_parent ON comments(parent_id);
                 CREATE INDEX IF NOT EXISTS ix_comments_created ON comments(created_ms DESC);
+                CREATE TABLE IF NOT EXISTS kept_items(
+                    item_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    poster_item_id TEXT NULL,
+                    poster_source TEXT NULL,
+                    poster_tag TEXT NULL,
+                    poster_type TEXT NULL,
+                    library_ids TEXT NOT NULL,
+                    official_rating TEXT NULL,
+                    custom_rating TEXT NULL,
+                    country_code TEXT NULL,
+                    tags TEXT NOT NULL,
+                    poster BLOB NULL
+                );
                 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
                 INSERT OR IGNORE INTO meta(key, value) VALUES ('schema', '1');
                 """;
@@ -317,8 +333,123 @@ public sealed class CommentStore
             cmd.CommandText = "DELETE FROM comments WHERE parent_id = $id; DELETE FROM comments WHERE id = $id;";
             cmd.Parameters.AddWithValue("$id", id);
             var n = cmd.ExecuteNonQuery();
+            cmd.CommandText = "DELETE FROM kept_items WHERE item_id NOT IN (SELECT item_id FROM comments)";
+            cmd.Parameters.Clear();
+            cmd.ExecuteNonQuery();
             tx.Commit();
             return n;
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>Every item that has comments, with the item its saved poster came from (if any).</summary>
+    /// <returns>The items.</returns>
+    public List<(Guid ItemId, Guid? PosterItemId)> GetCommentedItems()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT DISTINCT c.item_id, k.poster_item_id FROM comments c LEFT JOIN kept_items k ON k.item_id = c.item_id";
+        var list = new List<(Guid, Guid?)>();
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            list.Add((Guid.Parse(r.GetString(0)), r.IsDBNull(1) ? null : Guid.Parse(r.GetString(1))));
+        }
+
+        return list;
+    }
+
+    /// <summary>The saved details of an item (without the poster image).</summary>
+    /// <param name="itemId">The item.</param>
+    /// <returns>The details or null.</returns>
+    public KeptItem? GetKeptItem(Guid itemId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT name, type, poster_item_id, poster_source, poster_tag, library_ids, official_rating, custom_rating, country_code, tags
+            FROM kept_items WHERE item_id = $i
+            """;
+        cmd.Parameters.AddWithValue("$i", G(itemId));
+        using var r = cmd.ExecuteReader();
+        if (!r.Read())
+        {
+            return null;
+        }
+
+        string? Str(int i) => r.IsDBNull(i) ? null : r.GetString(i);
+        return new KeptItem
+        {
+            ItemId = itemId,
+            Name = r.GetString(0),
+            Type = r.GetString(1),
+            PosterItemId = Str(2) is { } p ? Guid.Parse(p) : null,
+            PosterSource = Str(3),
+            PosterTag = Str(4),
+            LibraryIds = JsonSerializer.Deserialize<List<Guid>>(r.GetString(5)) ?? new List<Guid>(),
+            OfficialRating = Str(6),
+            CustomRating = Str(7),
+            CountryCode = Str(8),
+            Tags = JsonSerializer.Deserialize<List<string>>(r.GetString(9)) ?? new List<string>(),
+        };
+    }
+
+    /// <summary>The saved poster of an item.</summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="tag">The poster's content hash; must match.</param>
+    /// <returns>The image and its type, or null.</returns>
+    public (byte[] Bytes, string Type)? GetKeptPoster(Guid itemId, string tag)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT poster, poster_type FROM kept_items WHERE item_id = $i AND poster_tag = $t AND poster IS NOT NULL";
+        cmd.Parameters.AddWithValue("$i", G(itemId));
+        cmd.Parameters.AddWithValue("$t", tag);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetFieldValue<byte[]>(0), r.GetString(1)) : null;
+    }
+
+    /// <summary>Saves the details of an item, if it (still) has comments.</summary>
+    /// <param name="k">The details.</param>
+    /// <param name="poster">A new poster image, or null to leave the saved one as it is.</param>
+    /// <param name="posterType">The new poster's content type.</param>
+    /// <returns>A task.</returns>
+    public async Task SaveKeptItemAsync(KeptItem k, byte[]? poster, string? posterType)
+    {
+        await _writeLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO kept_items(item_id, name, type, poster_item_id, poster_source, poster_tag, poster_type,
+                    library_ids, official_rating, custom_rating, country_code, tags, poster)
+                SELECT $i, $n, $t, $pi, $ps, $pt, $pm, $l, $o, $cr, $cc, $tg, $p
+                WHERE EXISTS (SELECT 1 FROM comments WHERE item_id = $i)
+                ON CONFLICT(item_id) DO UPDATE SET
+                    name = excluded.name, type = excluded.type, poster_item_id = excluded.poster_item_id,
+                    poster_source = excluded.poster_source, poster_tag = excluded.poster_tag,
+                    poster_type = COALESCE(excluded.poster_type, poster_type), poster = COALESCE(excluded.poster, poster),
+                    library_ids = excluded.library_ids, official_rating = excluded.official_rating,
+                    custom_rating = excluded.custom_rating, country_code = excluded.country_code, tags = excluded.tags
+                """;
+            cmd.Parameters.AddWithValue("$i", G(k.ItemId));
+            cmd.Parameters.AddWithValue("$n", k.Name);
+            cmd.Parameters.AddWithValue("$t", k.Type);
+            cmd.Parameters.AddWithValue("$pi", k.PosterItemId is Guid p ? G(p) : DBNull.Value);
+            cmd.Parameters.AddWithValue("$ps", (object?)k.PosterSource ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$pt", (object?)k.PosterTag ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$pm", (object?)posterType ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$l", JsonSerializer.Serialize(k.LibraryIds));
+            cmd.Parameters.AddWithValue("$o", (object?)k.OfficialRating ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$cr", (object?)k.CustomRating ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$cc", (object?)k.CountryCode ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$tg", JsonSerializer.Serialize(k.Tags));
+            cmd.Parameters.AddWithValue("$p", (object?)poster ?? DBNull.Value);
+            cmd.ExecuteNonQuery();
         }
         finally
         {

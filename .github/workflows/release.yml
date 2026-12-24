@@ -43,8 +43,11 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           if [ "v$VERSION" != "$TAG" ]; then echo "Tag $TAG does not match csproj version $VERSION"; exit 1; fi
           ZIP="cozycomments_${VERSION}.zip"
+          # This version's section of CHANGELOG.md: the release notes, and the changelog shown in Jellyfin's plugin catalogue.
+          awk -v h="## $VERSION" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "See CHANGELOG.md for ${VERSION}" > "$RUNNER_TEMP/notes.md"
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP}"
-          gh release create "$TAG" "dist/$ZIP" --title "Cozy Comments $VERSION (Jellyfin 12.x)" --latest --notes "See [CHANGELOG.md](CHANGELOG.md)." || \
+          gh release create "$TAG" "dist/$ZIP" --title "Cozy Comments $VERSION (Jellyfin 12.x)" --latest --notes-file "$RUNNER_TEMP/notes.md" || \
             gh release upload "$TAG" "dist/$ZIP" --clobber
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -52,7 +55,7 @@ jobs:
           git checkout "${{ github.event.repository.default_branch }}"
           python3 scripts/update_manifest.py --manifest manifest.json --version "$VERSION" --url "$URL" \
             --checksum "$(md5sum "dist/$ZIP" | cut -d' ' -f1)" --abi 12.0.0.0 \
-            --timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --changelog "See CHANGELOG.md for ${VERSION}"
+            --timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --changelog "$(cat "$RUNNER_TEMP/notes.md")"
           git add manifest.json
           git commit -m "manifest: add ${VERSION}" || echo "manifest unchanged"
           git push origin HEAD

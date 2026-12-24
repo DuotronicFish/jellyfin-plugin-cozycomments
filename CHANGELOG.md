@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.1.0
+
+- New setting **Keep comments after deletion** (Dashboard → Plugins → Cozy Comments → Features, off by default). When a
+  movie or show is removed from the library, its comments stay on the comments page with the same name, year and poster,
+  as if it were still there.
+- The name of a removed title is followed by "- no longer on server". The text can be changed, or turned off, right below
+  the new setting.
+- While the setting is on, the plugin saves a small copy of those details (in its own database, so the daily backups
+  include them) for everything that has comments. Titles that were already removed before you turned it on can't be
+  brought back.
+- Only people who could see the title before it was removed still see its comments: library access, age rating and
+  blocked tags keep applying.
+- Removed titles have no page to open, so their comments get a **Delete** button on the comments page (for the author
+  and for admins).
+
 ## 2.0.1.0
 
 - Fixed: on Jellyfin 12.0 to 12.3 the plugin did not load ("Could not load file or assembly 'Microsoft.Data.Sqlite,

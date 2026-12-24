@@ -70,6 +70,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether users can delete their own comments (administrators can always delete any comment).</summary>
     public bool DeletingEnabled { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether comments stay on the comments page after their movie / show is removed from the
+    /// library. While on, the name and poster of every commented item are saved next to the comments.</summary>
+    public bool KeepCommentsAfterDeletion { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether kept comments say that their movie / show is no longer on the server.</summary>
+    public bool ShowRemovedText { get; set; } = true;
+
     /// <summary>Gets or sets the maximum number of characters in one comment (1-10000).</summary>
     public int MaxCommentLength { get; set; } = 2000;
 
@@ -109,6 +116,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets the text shown over a hidden spoiler.</summary>
     public string SpoilerText { get; set; } = "Spoiler: click to reveal";
+
+    /// <summary>Gets or sets the text after the name of a movie / show that was removed from the library.</summary>
+    public string RemovedText { get; set; } = "- no longer on server";
 
     // ---------------- limits and maintenance ----------------
 

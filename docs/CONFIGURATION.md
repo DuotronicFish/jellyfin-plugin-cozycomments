@@ -59,10 +59,28 @@ name such as `gold`. Text colours follow your Jellyfin theme automatically.
 | Replies | `[features] replies` | yes | No "Reply" button, and the API refuses replies. Existing replies are still shown. |
 | Users can edit… | `[features] editing` | yes | No "Edit" button, and the API refuses edits. |
 | Users can delete… | `[features] deleting` | yes | Users can't delete their own comments. Administrators can always delete any comment. |
+| Keep comments after deletion | `[features] keep_comments_after_deletion` | no | Comments disappear from the comments page when their movie or show is removed from the library. See below. |
+| Show when a title is no longer on the server | `[features] show_removed_text` | yes | Deleted titles look like any other title on the comments page. |
+| Text after the name of a deleted title | `[features] removed_text` | `- no longer on server` | |
 | Maximum characters | `[features] max_comment_length` | 2000 | 1–10000. Applies to new comments and edits. |
 | Preview length (words) | `[features] preview_word_limit` | 30 | Comments with more words show the first N, then "…" and the "show more" button. 0 turns this off. The full text is always stored. |
 | "Show more" text | `[features] show_more_text` | `show more` | |
 | Collapsible sections | `[features] collapse_detail_sections` | no | When on: Cast & Crew, Guest Stars, Special Features, Scenes, Additional Parts and Music Videos get a +/− button and start collapsed on every visit. Seasons, episodes and Next Up are never collapsed. |
+
+### Keep comments after deletion
+
+When this is on, comments stay on the comments page after their movie, show, episode or video is removed from the
+library, with the same name, year and poster.
+
+- The plugin saves a copy of the name, a small poster and the access rules (library, age rating, tags) of every item
+  that has comments. It does this when a comment is posted, when you turn the setting on, when an item's details change
+  and at server start. The copies are in `comments.db`, so backups include them.
+- It has to be on **before** the item is removed. Nothing is known about items that were removed earlier.
+- Only users who could see the item before still see its comments.
+- The title isn't a link any more, because its page is gone. The author and admins get a **Delete** button on the
+  comments page instead.
+- Turning the setting off hides those comments again but deletes nothing. A copy is deleted with the item's last comment.
+- If the same file comes back at the same path, Jellyfin gives it the same id and its comments are back on its page.
 
 ## Where comments are allowed
 

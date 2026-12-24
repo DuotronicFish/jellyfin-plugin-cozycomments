@@ -690,35 +690,57 @@
         var head = el('div', 'jfc-head');
         head.appendChild(el('span', 'jfc-user', c.userName));
         head.appendChild(el('span', 'jfc-on', c.parentId ? 'replied on' : 'on'));
-        var a = el('a', 'jfc-itemlink', c.itemName);
-        a.href = '#/details?id=' + encodeURIComponent(c.itemId) + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
-        a.addEventListener('click', function () { closeFeed(); });
+        // An item that was removed from the library (keepCommentsAfterDeletion) looks the same but has no page to open.
+        var href = c.itemRemoved ? null : '#/details?id=' + encodeURIComponent(c.itemId) + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
+        var a = el(href ? 'a' : 'span', href ? 'jfc-itemlink' : 'jfc-itemlink jfc-removed', c.itemName);
+        if (href) {
+            a.href = href;
+            a.addEventListener('click', function () { closeFeed(); });
+        }
         head.appendChild(a);
+        if (c.itemRemoved && S.removedText) { head.appendChild(el('span', 'jfc-time jfc-removedtext', S.removedText)); }
         var time = el('span', 'jfc-time', relTime(c.created));
         time.title = new Date(c.created).toLocaleString();
         head.appendChild(time);
         main.appendChild(head);
         if (c.stars && S.starRatingsEnabled) { main.appendChild(starsView(c.stars)); }
         main.appendChild(textView(c));
+        // Comments are normally deleted on the item's own page; a removed item has none, so offer it here.
+        if (c.itemRemoved && c.canDelete) { main.appendChild(feedDelete(c)); }
         node.appendChild(main);
-        if (S.showPostersOnPage) { node.appendChild(feedPoster(c, a.href)); }
+        if (S.showPostersOnPage) { node.appendChild(feedPoster(c, href)); }
         return node;
+    }
+    function feedDelete(c) {
+        var actions = el('div', 'jfc-actions');
+        var db = el('button', 'jfc-link', 'Delete');
+        db.type = 'button';
+        db.addEventListener('click', function () {
+            var q = c.parentId ? 'Delete this reply?' : 'Delete this comment and any replies to it?';
+            if (!window.confirm(q + ' ' + c.itemName + ' is no longer on this server, so it can\'t be posted again.')) { return; }
+            call('DELETE', 'Comments/' + c.id).then(function () { openFeed(); }).catch(function (e) { window.alert("Couldn't delete the comment.\n\n" + e.message); });
+        });
+        actions.appendChild(db);
+        return actions;
     }
     // Poster thumbnail on the right of a row (series poster for episodes); placeholder icon when there is none.
     function feedPoster(c, href) {
-        var link = el('a', 'jfc-poster');
-        link.href = href;
+        var link = el(href ? 'a' : 'div', 'jfc-poster');
         link.setAttribute('aria-hidden', 'true');
-        link.tabIndex = -1;
-        link.addEventListener('click', function () { closeFeed(); });
+        if (href) {
+            link.href = href;
+            link.tabIndex = -1;
+            link.addEventListener('click', function () { closeFeed(); });
+        }
         var ph = el('span', 'material-icons jfc-poster-ph', c.itemType === 'Episode' || c.itemType === 'Series' ? 'tv' : 'movie');
         link.appendChild(ph);
-        if (c.posterId && c.posterTag) {
+        if (c.posterTag && (c.posterId || c.itemRemoved)) {
             var img = document.createElement('img');
             img.alt = '';
             img.loading = 'lazy';
             img.decoding = 'async';
-            img.src = api().getUrl('Items/' + c.posterId + '/Images/Primary', { tag: c.posterTag, maxHeight: 180, quality: 80 });
+            img.src = c.itemRemoved ? api().getUrl('CozyComments/Items/' + c.itemId + '/Poster', { tag: c.posterTag }) :
+                api().getUrl('Items/' + c.posterId + '/Images/Primary', { tag: c.posterTag, maxHeight: 180, quality: 80 });
             img.onload = function () { ph.remove(); };
             img.onerror = function () { img.remove(); };
             link.appendChild(img);

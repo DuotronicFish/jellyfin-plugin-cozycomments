@@ -55,6 +55,7 @@
 .jfc-time, .jfc-edited, .jfc-on { color: var(--jfc-dim); font-size: .92em; }
 .jfc-itemlink { color: var(--jfc-a) !important; text-decoration: none; }
 .jfc-itemlink:hover { text-decoration: underline; }
+.jfc-itemlink.jfc-removed { text-decoration: none; cursor: default; }
 .jfc-textwrap { position: relative; margin-top: .2em; }
 .jfc-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 
@@ -98,7 +99,7 @@ html.jfc-noscroll, html.jfc-noscroll body { overflow: hidden !important; }
 .jfc-more { margin: 1.5em auto 0; display: block; }
 .jfc-more[hidden] { display: none; }
 .jfc-feeditem .jfc-poster { flex: 0 0 auto; width: 4em; aspect-ratio: 2 / 3; margin-left: auto; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; background: var(--jfc-line); border: 1px solid var(--jfc-line); border-radius: .2em; text-decoration: none; }
-.jfc-feeditem .jfc-poster:hover { border-color: var(--jfc-a); }
+.jfc-feeditem a.jfc-poster:hover { border-color: var(--jfc-a); }
 .jfc-feeditem .jfc-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .jfc-poster-ph { color: var(--jfc-dim); font-size: 1.6em; }
 @media (max-width: 40em) { .jfc-feeditem .jfc-poster { width: 3.2em; } }

@@ -69,6 +69,12 @@ replies = yes
 editing = yes
 # Users can delete their own comments (administrators can always delete any comment).
 deleting = yes
+# Keep comments on the comments page (with the name, year and poster) after their
+# movie / show is removed from the library. Only covers titles that are still there when you turn it on.
+keep_comments_after_deletion = no
+# Say after the name of such a title that it is gone, and with which text.
+show_removed_text = yes
+removed_text = - no longer on server
 # Maximum characters in one comment (1-10000).
 max_comment_length = 2000
 # Long comments are cut after this many words, with a "show more" button. 0 = never cut.

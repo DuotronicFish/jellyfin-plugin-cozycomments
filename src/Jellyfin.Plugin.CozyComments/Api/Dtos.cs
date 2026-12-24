@@ -101,6 +101,12 @@ public sealed class CommentDto
     [JsonPropertyName("posterTag")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PosterTag { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the item is no longer on the server (comments page only).
+    /// Its poster then comes from <c>/CozyComments/Items/{itemId}/Poster?tag={posterTag}</c>.</summary>
+    [JsonPropertyName("itemRemoved")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ItemRemoved { get; set; }
 }
 
 /// <summary>The subset of the settings the web client needs.</summary>
@@ -201,6 +207,10 @@ public sealed class ClientSettingsDto
     /// <summary>Gets or sets the empty-list text.</summary>
     [JsonPropertyName("emptyText")]
     public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the text after the name of a removed item (empty = show nothing).</summary>
+    [JsonPropertyName("removedText")]
+    public string RemovedText { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the spoiler placeholder text.</summary>
     [JsonPropertyName("spoilerText")]

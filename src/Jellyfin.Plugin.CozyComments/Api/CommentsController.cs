@@ -34,6 +34,7 @@ public partial class CommentsController : ControllerBase
 
     private readonly CommentStore _store;
     private readonly CoverStore _cover;
+    private readonly KeptItemService _kept;
     private readonly WriteRateLimiter _limiter;
     private readonly IAuthorizationContext _auth;
     private readonly IUserManager _userManager;
@@ -45,6 +46,7 @@ public partial class CommentsController : ControllerBase
     /// <summary>Initializes a new instance of the <see cref="CommentsController"/> class.</summary>
     /// <param name="store">Comment store.</param>
     /// <param name="cover">Cover image store.</param>
+    /// <param name="kept">Saved details of removed items.</param>
     /// <param name="limiter">Rate limiter.</param>
     /// <param name="auth">Authorization context.</param>
     /// <param name="userManager">User manager.</param>
@@ -54,6 +56,7 @@ public partial class CommentsController : ControllerBase
     public CommentsController(
         CommentStore store,
         CoverStore cover,
+        KeptItemService kept,
         WriteRateLimiter limiter,
         IAuthorizationContext auth,
         IUserManager userManager,
@@ -63,6 +66,7 @@ public partial class CommentsController : ControllerBase
     {
         _store = store;
         _cover = cover;
+        _kept = kept;
         _limiter = limiter;
         _auth = auth;
         _userManager = userManager;
@@ -125,6 +129,24 @@ public partial class CommentsController : ControllerBase
         }
 
         return Serve(c.Value.Bytes, c.Value.Tag, c.Value.Type, 86400);
+    }
+
+    /// <summary>The saved poster of an item that was removed from the library. Anonymous like Jellyfin's own item images
+    /// (an img tag can't sign in), but it needs the image's hash, which only people who can see the comment get.</summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="tag">The poster tag from the comments page.</param>
+    /// <returns>The image.</returns>
+    [HttpGet("Items/{itemId}/Poster")]
+    [AllowAnonymous]
+    public IActionResult GetKeptPoster([FromRoute] Guid itemId, [FromQuery] string? tag)
+    {
+        if (string.IsNullOrEmpty(tag) || !Cfg.KeepCommentsAfterDeletion || _store.GetKeptPoster(itemId, tag) is not { } p)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return Serve(p.Bytes, tag, p.Type, 86400);
     }
 
     private IActionResult Serve(byte[] bytes, string tag, string type, int maxAge)
@@ -207,6 +229,9 @@ public partial class CommentsController : ControllerBase
     }
 
     private BaseItem? AccessibleItem(Guid itemId, User user) => _library.GetItemById<BaseItem>(itemId, user);
+
+    /// <summary>True if the user can see the item, or could before it was removed (with "keep comments after deletion" on).</summary>
+    private bool CanSeeItem(Guid itemId, User user) => AccessibleItem(itemId, user) is not null || _kept.GetVisible(itemId, user) is not null;
 
     private (string Name, string? Tag) UserInfo(Guid id)
     {
@@ -358,6 +383,7 @@ public partial class CommentsController : ControllerBase
             InputPlaceholder = Text(c.InputPlaceholder, defaults.InputPlaceholder),
             EmptyText = Text(c.EmptyText, defaults.EmptyText),
             SpoilerText = Text(c.SpoilerText, defaults.SpoilerText),
+            RemovedText = c.ShowRemovedText ? Text(c.RemovedText, defaults.RemovedText, 80) : string.Empty,
             ClientVersion = AssetVersion(),
         });
     }
@@ -518,6 +544,7 @@ public partial class CommentsController : ControllerBase
             Spoiler = cfg.SpoilersEnabled && input.Spoiler,
             CreatedMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         }).ConfigureAwait(false);
+        await _kept.SaveAsync(item).ConfigureAwait(false);
         return Ok(ToDto(row, user));
     }
 
@@ -542,7 +569,7 @@ public partial class CommentsController : ControllerBase
         }
 
         var row = _store.Get(id);
-        if (row is null || AccessibleItem(row.ItemId, user) is null)
+        if (row is null || !CanSeeItem(row.ItemId, user))
         {
             return Problem(404, "This comment no longer exists (it may have been deleted). Refresh the page to see the current comments.");
         }
@@ -595,7 +622,7 @@ public partial class CommentsController : ControllerBase
 
         var row = _store.Get(id);
         var admin = IsAdmin(user);
-        if (row is null || (!admin && AccessibleItem(row.ItemId, user) is null))
+        if (row is null || (!admin && !CanSeeItem(row.ItemId, user)))
         {
             return Problem(404, "This comment no longer exists (it may have been deleted). Refresh the page to see the current comments.");
         }
@@ -639,6 +666,7 @@ public partial class CommentsController : ControllerBase
 
         var index = _store.GetRecentIndex(5000, cfg.ShowRepliesOnPage, cfg.ShowSpoilersOnPage);
         var access = new Dictionary<Guid, BaseItem?>();
+        var removed = new Dictionary<Guid, KeptItem>();
         var visible = new List<long>();
         foreach (var (cid, itemId) in index)
         {
@@ -646,9 +674,13 @@ public partial class CommentsController : ControllerBase
             {
                 it = AccessibleItem(itemId, user);
                 access[itemId] = it;
+                if (it is null && _kept.GetVisible(itemId, user) is { } kept)
+                {
+                    removed[itemId] = kept;
+                }
             }
 
-            if (it is not null)
+            if (it is not null || removed.ContainsKey(itemId))
             {
                 visible.Add(cid);
             }
@@ -659,16 +691,24 @@ public partial class CommentsController : ControllerBase
         var items = new List<CommentDto>();
         foreach (var r in rows)
         {
-            var it = access[r.ItemId]!;
             var dto = ToDto(r, user);
-            dto.ItemName = DisplayName(it);
+            items.Add(dto);
+            if (removed.TryGetValue(r.ItemId, out var gone))
+            {
+                dto.ItemRemoved = true;
+                dto.ItemName = gone.Name;
+                dto.ItemType = gone.Type;
+                dto.PosterTag = cfg.ShowPostersOnPage ? gone.PosterTag : null;
+                continue;
+            }
+
+            var it = access[r.ItemId]!;
+            dto.ItemName = ItemDisplay.Name(it);
             dto.ItemType = it.GetType().Name;
             if (cfg.ShowPostersOnPage)
             {
                 SetPoster(dto, it);
             }
-
-            items.Add(dto);
         }
 
         return Ok(new { startIndex, totalRecordCount = visible.Count, items });
@@ -678,7 +718,7 @@ public partial class CommentsController : ControllerBase
     {
         try
         {
-            BaseItem src = it is Episode ep && ep.Series is not null ? ep.Series : it;
+            var src = ItemDisplay.PosterItem(it);
             dto.PosterId = src.Id.ToString("N");
             var info = src.GetImageInfo(ImageType.Primary, 0);
             dto.PosterTag = info is null ? null : _images.GetImageCacheTag(src, info);
@@ -688,18 +728,5 @@ public partial class CommentsController : ControllerBase
             _logger.LogDebug(ex, "[Cozy Comments] Poster lookup failed for {Id}", it.Id);
             dto.PosterTag = null;
         }
-    }
-
-    private static string DisplayName(BaseItem it)
-    {
-        if (it is Episode ep)
-        {
-            var s = ep.ParentIndexNumber is int sn ? $"S{sn:00}" : string.Empty;
-            var e = ep.IndexNumber is int en ? $"E{en:00}" : string.Empty;
-            var code = (s + e).Length > 0 ? " " + s + e : string.Empty;
-            return $"{ep.SeriesName}{code} - {ep.Name}";
-        }
-
-        return it.ProductionYear is int y && it is not Series ? $"{it.Name} ({y})" : it.Name ?? "Unknown";
     }
 }
